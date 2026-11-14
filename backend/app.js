@@ -38,7 +38,6 @@ const factureRoutes = require("./routes/FactureRoutes");
 const avisRoutes = require("./routes/AvisRoutes");
 const reclamationRouter = require("./routes/reclamationRoutes");
 const createAiRouter = require("./routes/aiRoutes");
-const { apiLimiter } = require("./middleware/authRateLimit");
 
 
 
@@ -99,7 +98,6 @@ app.get("/health", async (req, res) => {
 // ROUTES
 // =====================================================
 
-app.use(apiLimiter);
 app.use('/', indexRouter);
 
 app.use('/users', usersRouter);
