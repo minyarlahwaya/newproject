@@ -1039,6 +1039,82 @@ jobs:
             echo "- Version active : \`$(ssh ec2 'basename "$(readlink -f /opt/landolsi/current)"')\`"
             echo "- Site : **$url**"
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Configurer Gemini et Telegram Webhook en production
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          HTTPS_OK: ${{ steps.install.outputs.https }}
+          DOMAIN: ${{ needs.terraform.outputs.domain }}
+        run: |
+          set -euo pipefail
+
+          for name in GEMINI_API_KEY TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID TELEGRAM_WEBHOOK_SECRET; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Secret $name absent."
+              exit 1
+            fi
+          done
+
+          if [ "$HTTPS_OK" != true ]; then
+            echo "::error::HTTPS est obligatoire pour le Webhook Telegram."
+            exit 1
+          fi
+
+          if [ -z "$DOMAIN" ]; then
+            echo "::error::Domaine absent."
+            exit 1
+          fi
+
+          # Transmettre les quatre secrets au serveur sans les afficher.
+          printf '%s\n' "$GEMINI_API_KEY" "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" "$TELEGRAM_WEBHOOK_SECRET" \
+            | ssh ec2 "sudo /opt/landolsi/current/scripts/configure-telegram.sh"
+
+          # Enregistrer le Webhook auprès de Telegram et vérifier son URL.
+          export WEBHOOK_URL="https://${DOMAIN}/api/telegram/webhook"
+
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+
+          token = os.environ["TELEGRAM_BOT_TOKEN"]
+          webhook_url = os.environ["WEBHOOK_URL"]
+          secret = os.environ["TELEGRAM_WEBHOOK_SECRET"]
+
+          def telegram_call(method, values=None):
+              endpoint = f"https://api.telegram.org/bot{token}/{method}"
+              data = urllib.parse.urlencode(values).encode() if values else None
+              request = urllib.request.Request(endpoint, data=data)
+
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      result = json.load(response)
+              except Exception:
+                  raise SystemExit(f"Erreur lors de l'appel Telegram {method} (détails masqués).")
+
+              if not result.get("ok"):
+                  raise SystemExit(f"Telegram a refusé {method} : {result.get('description', 'erreur inconnue')}")
+
+              return result["result"]
+
+          telegram_call("setWebhook", {
+              "url": webhook_url,
+              "secret_token": secret,
+              "allowed_updates": json.dumps(["message"])
+          })
+
+          info = telegram_call("getWebhookInfo")
+
+          if info.get("url") != webhook_url:
+              raise SystemExit("Erreur : l'URL du Webhook enregistrée ne correspond pas.")
+
+          print("Webhook Telegram enregistré et vérifié :", webhook_url)
+          PY
+
+          echo "- Webhook Telegram activé : https://${DOMAIN}/api/telegram/webhook" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Refermer SSH et effacer la clé du runner
         if: always()

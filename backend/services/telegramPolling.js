@@ -403,4 +403,8 @@ function arreterTelegramPolling() {
     pollingActif = false;
 }
 
-module.exports = { demarrerTelegramPolling, arreterTelegramPolling };
+module.exports = {
+    demarrerTelegramPolling,
+    arreterTelegramPolling,
+    traiterMessageTelegram
+};
