@@ -68,12 +68,18 @@ esac
 
 export DEBIAN_FRONTEND=noninteractive
 
+# Attendre jusqu'à 10 minutes si une mise à jour automatique utilise dpkg.
+apt_get() {
+    command apt-get -o DPkg::Lock::Timeout=600 "$@"
+}
+
+
 # -----------------------------------------------------
 # 1. Paquets système
 # -----------------------------------------------------
 log "Installation des paquets système..."
-apt-get update -q
-apt-get install -y -q ca-certificates curl gnupg rsync git nginx ufw openssl
+apt_get update -q
+apt_get install -y -q ca-certificates curl gnupg rsync git nginx ufw openssl
 
 # -----------------------------------------------------
 # 2. Node.js (dépôt officiel NodeSource, clé GPG vérifiée par apt)
@@ -86,8 +92,8 @@ if [[ "$current_major" != "$NODE_MAJOR" ]]; then
         | gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
     echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main" \
         > /etc/apt/sources.list.d/nodesource.list
-    apt-get update -q
-    apt-get install -y -q nodejs
+    apt_get update -q
+    apt_get install -y -q nodejs
 fi
 log "Node.js $(node -v), npm $(npm -v)"
 
@@ -101,16 +107,16 @@ if [[ -n "$PG_CLIENT_VERSION" ]]; then
         | gpg --dearmor --yes -o /etc/apt/keyrings/postgresql.gpg
     echo "deb [signed-by=/etc/apt/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
         > /etc/apt/sources.list.d/pgdg.list
-    apt-get update -q
-    apt-get install -y -q "postgresql-client-${PG_CLIENT_VERSION}"
+    apt_get update -q
+    apt_get install -y -q "postgresql-client-${PG_CLIENT_VERSION}"
 fi
 
 if (( LOCAL_DB )); then
     log "Installation du serveur PostgreSQL local..."
-    apt-get install -y -q postgresql postgresql-contrib
+    apt_get install -y -q postgresql postgresql-contrib
     systemctl enable --now postgresql
 else
-    [[ -n "$PG_CLIENT_VERSION" ]] || apt-get install -y -q postgresql-client
+    [[ -n "$PG_CLIENT_VERSION" ]] || apt_get install -y -q postgresql-client
 fi
 
 # -----------------------------------------------------
@@ -255,7 +261,7 @@ fi
 # -----------------------------------------------------
 if [[ -n "$DOMAIN" ]]; then
     log "Obtention du certificat TLS pour ${DOMAIN}..."
-    apt-get install -y -q certbot python3-certbot-nginx
+    apt_get install -y -q certbot python3-certbot-nginx
     sed -i "s/server_name _;/server_name ${DOMAIN};/" /etc/nginx/sites-available/landolsi
     if [[ -n "$EMAIL" ]]; then CERTBOT_ACCOUNT=(-m "$EMAIL"); else CERTBOT_ACCOUNT=(--register-unsafely-without-email); fi
     certbot --nginx --non-interactive --agree-tos "${CERTBOT_ACCOUNT[@]}" -d "$DOMAIN" --redirect
