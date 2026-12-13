@@ -75,7 +75,7 @@ test("webhook Telegram désactivé sans secret", opts, async () => {
 
 test("inscription, connexion par cookie et refus des droits admin (403)", opts, async () => {
     const email = `test-${Date.now()}@example.com`;
-    const password = "Motdepasse123";
+    const password = "Motdepasse@123";
 
     const reg = await fetch(`${baseUrl}/users/register`, {
         method: "POST",
@@ -112,7 +112,7 @@ test("inscription, connexion par cookie et refus des droits admin (403)", opts, 
 test("double authentification : enrôlement puis connexion en deux étapes", opts, async () => {
     const { authenticator } = require("otplib");
     const email = `mfa-${Date.now()}@example.com`;
-    const password = "Motdepasse123";
+    const password = "Motdepasse@123";
     const json = { "Content-Type": "application/json" };
 
     await fetch(`${baseUrl}/users/register`, {
