@@ -236,6 +236,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Démarrer une base Supabase locale (conteneur détruit avec le runner)
         # « supabase db start » ne lance que PostgreSQL Supabase (pas l'API, ni Studio) :
@@ -1506,6 +1507,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Base Supabase locale jetable (les attaques ZAP n'atteignent jamais la production)
         run: |
