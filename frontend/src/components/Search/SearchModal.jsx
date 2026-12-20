@@ -58,19 +58,7 @@ function SearchModal({ onClose }) {
                 )}
 
 
-                {/* =========================
-                    PAR IMMATRICULATION
-                ========================= */}
-
-                {searchType === "immatriculation" && (
-
-                    <SearchParImmatriculation
-                        onBack={() => setSearchType("menu")}
-                        onClose={onClose}
-                    />
-
-                )}
-
+                
 
                 {/* =========================
                     PAR MARQUE
