@@ -1,4 +1,3 @@
-
 const Facture = require("../models/FactureModel");
 const Commande = require("../models/Commande");
 const CommandeItem = require("../models/CommandeItem");
@@ -7,36 +6,35 @@ const Marque = require("../models/MarqueModel");
 const PDFDocument = require("pdfkit");
 const { User } = require("../models/associations");
 
-
 // ========================================
-// CHARGER UNE FACTURE AVEC SA COMMANDE ET SES ARTICLES
+// CHARGER UN DOCUMENT PROFORMA AVEC SA COMMANDE ET SES ARTICLES
 // ========================================
 
-const chargerFacture = (commandeId) => Facture.findOne({
-    where: { commandeId },
-    include: [
-        {
-            model: Commande,
-            as: "commande",
-            include: [
-                {
-                    model: CommandeItem,
-                    as: "items",
-                    include: [
-                        {
-                            model: Pneu,
-                            as: "pneu",
-                            include: [
-                                { model: Marque, as: "marque" }
-                            ]
-                        }
-                    ]
-                }
-            ]
-        }
-    ]
-});
-
+const chargerFacture = (commandeId) =>
+    Facture.findOne({
+        where: { commandeId },
+        include: [
+            {
+                model: Commande,
+                as: "commande",
+                include: [
+                    {
+                        model: CommandeItem,
+                        as: "items",
+                        include: [
+                            {
+                                model: Pneu,
+                                as: "pneu",
+                                include: [
+                                    { model: Marque, as: "marque" }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    });
 
 // ========================================
 // CONTRÔLE D'ACCÈS
@@ -44,7 +42,6 @@ const chargerFacture = (commandeId) => Facture.findOne({
 // ========================================
 
 const peutAccederFacture = async (req, facture) => {
-
     if (
         facture.commande &&
         facture.commande.userId === req.userId
@@ -59,15 +56,12 @@ const peutAccederFacture = async (req, facture) => {
     return Boolean(user && user.role === "admin");
 };
 
-
 // ========================================
-// RÉCUPÉRER UNE FACTURE PAR ID DE COMMANDE
+// RÉCUPÉRER LE DOCUMENT PROFORMA PAR COMMANDE
 // ========================================
 
 const getFactureByCommandeId = async (req, res) => {
-
     try {
-
         const { commandeId } = req.params;
 
         const facture = await chargerFacture(commandeId);
@@ -78,39 +72,34 @@ const getFactureByCommandeId = async (req, res) => {
         ) {
             return res.status(404).json({
                 success: false,
-                message: "Facture introuvable."
+                message: "Document introuvable."
             });
         }
 
         return res.status(200).json({
             success: true,
-            facture: facture
+            facture
         });
-
     } catch (error) {
-
         console.error(
-            "❌ Erreur récupération facture :",
+            "Erreur récupération du document proforma :",
             error
         );
 
         return res.status(500).json({
             success: false,
-            message: "Impossible de récupérer la facture.",
-            error: error.message
+            message: "Impossible de récupérer le document."
         });
-
     }
-
 };
 
-
 // ========================================
-// DESSINER LE CONTENU DE LA FACTURE
+// DESSINER LE CONTENU DU BON DE COMMANDE / PROFORMA
 // Utilisé pour le téléchargement et l'e-mail
 // ========================================
 
 const dessinerFacture = (doc, facture) => {
+    const commande = facture.commande;
 
     // ========================================
     // EN-TÊTE
@@ -134,79 +123,76 @@ const dessinerFacture = (doc, facture) => {
     doc.moveDown();
 
     doc
-        .fontSize(20)
+        .fontSize(16)
         .font("Helvetica-Bold")
-        .text("FACTURE", {
+        .text("BON DE COMMANDE / FACTURE PROFORMA", 50, doc.y, {
+            width: 495,
             align: "center"
         });
 
-    doc.moveDown();
-
+    doc.moveDown(1.2);
 
     // ========================================
-    // INFORMATIONS FACTURE
+    // INFORMATIONS DU DOCUMENT
     // ========================================
 
     doc
         .fontSize(11)
         .font("Helvetica-Bold")
-        .text(`Facture N° : ${facture.numeroFacture}`);
+        .text(`N° Proforma : ${facture.numeroFacture}`);
 
-    const dateFacture = new Date(
-        facture.dateFacture
-    ).toLocaleDateString("fr-FR");
+    const dateDocument = facture.dateFacture
+        ? new Date(facture.dateFacture).toLocaleDateString("fr-FR")
+        : new Date().toLocaleDateString("fr-FR");
 
     doc
         .font("Helvetica")
-        .text(`Date : ${dateFacture}`);
+        .text(`Date d'émission : ${dateDocument}`);
 
     doc.moveDown(1.5);
-
 
     // ========================================
     // INFORMATIONS CLIENT
     // ========================================
 
-    const commande = facture.commande;
-
     doc
         .fontSize(14)
         .font("Helvetica-Bold")
-        .text("CLIENT");
+        .text("INFORMATIONS CLIENT");
 
     doc.moveDown(0.4);
 
     doc
         .fontSize(11)
         .font("Helvetica")
-        .text(`Nom : ${commande.nom} ${commande.prenom}`);
+        .text(`Nom : ${commande.nom || ""} ${commande.prenom || ""}`);
 
-    doc.text(`Téléphone : ${commande.telephone}`);
+    if (commande.telephone) {
+        doc.text(`Téléphone : ${commande.telephone}`);
+    }
 
-    doc.text(
-        `Adresse : ${commande.adresse}, ${commande.ville}, ${commande.codePostal}`
-    );
+    const adresse = [
+        commande.adresse,
+        commande.ville,
+        commande.codePostal
+    ].filter(Boolean).join(", ");
+
+    if (adresse) {
+        doc.text(`Adresse : ${adresse}`);
+    }
 
     doc.moveDown(1.5);
 
-
     // ========================================
-    // TITRE ARTICLES
+    // DÉTAILS DE LA COMMANDE
     // ========================================
 
     doc
         .fontSize(14)
         .font("Helvetica-Bold")
-        .text("DÉTAIL DE LA COMMANDE");
+        .text("DÉTAILS DE LA COMMANDE");
 
     doc.moveDown(0.7);
-
-
-    // ========================================
-    // TABLEAU DES ARTICLES
-    // ========================================
-
-    const tableTop = doc.y;
 
     const colX = {
         designation: 50,
@@ -216,56 +202,35 @@ const dessinerFacture = (doc, facture) => {
         total: 465
     };
 
+    const tableTop = doc.y;
 
-    // EN-TÊTE DU TABLEAU
-
+    // En-tête du tableau
     doc
         .fontSize(9)
         .font("Helvetica-Bold");
 
-    doc.text(
-        "Désignation",
-        colX.designation,
-        tableTop,
-        { width: 165 }
-    );
+    doc.text("Désignation", colX.designation, tableTop, {
+        width: 165
+    });
 
-    doc.text(
-        "Dimension",
-        colX.dimension,
-        tableTop,
-        { width: 90 }
-    );
+    doc.text("Dimension", colX.dimension, tableTop, {
+        width: 90
+    });
 
-    doc.text(
-        "Qté",
-        colX.quantite,
-        tableTop,
-        {
-            width: 40,
-            align: "center"
-        }
-    );
+    doc.text("Qté", colX.quantite, tableTop, {
+        width: 40,
+        align: "center"
+    });
 
-    doc.text(
-        "P.U.",
-        colX.prix,
-        tableTop,
-        {
-            width: 60,
-            align: "right"
-        }
-    );
+    doc.text("P.U.", colX.prix, tableTop, {
+        width: 60,
+        align: "right"
+    });
 
-    doc.text(
-        "Total",
-        colX.total,
-        tableTop,
-        {
-            width: 80,
-            align: "right"
-        }
-    );
+    doc.text("Total", colX.total, tableTop, {
+        width: 80,
+        align: "right"
+    });
 
     doc.moveDown(0.8);
 
@@ -276,13 +241,11 @@ const dessinerFacture = (doc, facture) => {
 
     doc.moveDown(0.7);
 
-
     // ========================================
     // ARTICLES
     // ========================================
 
     for (const item of commande.items || []) {
-
         const pneu = item.pneu;
 
         if (!pneu) {
@@ -293,11 +256,10 @@ const dessinerFacture = (doc, facture) => {
             ? pneu.marque.nom
             : "";
 
-        const designation = `${marque} ${pneu.modele}`;
+        const designation = `${marque} ${pneu.modele || ""}`.trim();
 
         const prixUnitaire = Number(item.prix) || 0;
         const quantite = Number(item.quantite) || 0;
-
         const totalItem = quantite * prixUnitaire;
 
         const ligneY = doc.y;
@@ -358,12 +320,10 @@ const dessinerFacture = (doc, facture) => {
             .stroke();
 
         doc.moveDown(0.7);
-
     }
 
-
     // ========================================
-    // RÉCAPITULATIF FINANCIER
+    // RÉCAPITULATIF DE LA COMMANDE
     // ========================================
 
     doc.moveDown(0.8);
@@ -375,8 +335,6 @@ const dessinerFacture = (doc, facture) => {
 
     doc.moveDown(0.8);
 
-
-    // Sous-total enregistré dans la commande
     const sousTotal = Number(
         commande.sousTotal ??
         (commande.items || []).reduce(
@@ -388,22 +346,16 @@ const dessinerFacture = (doc, facture) => {
         )
     );
 
-    // Pourcentage de remise
     const remisePourcentage = Number(
         commande.remisePourcentage || 0
     );
 
-    // Montant de remise enregistré dans la commande
     const remiseMontant = Number(
         commande.remiseMontant ??
         (sousTotal * remisePourcentage / 100)
     );
 
-    // Total final enregistré dans la commande
-    const totalFinal = Number(commande.total);
-
-
-    // SOUS-TOTAL
+    const totalFinal = Number(commande.total) || 0;
 
     doc
         .fontSize(11)
@@ -420,15 +372,10 @@ const dessinerFacture = (doc, facture) => {
 
     doc.moveDown(0.5);
 
-
-    // REMISE
-
     if (remiseMontant > 0) {
-
         doc
             .fontSize(11)
             .font("Helvetica")
-            .fillColor("green")
             .text(
                 `Remise (${remisePourcentage} %) : -${remiseMontant.toFixed(2)} DT`,
                 300,
@@ -439,19 +386,14 @@ const dessinerFacture = (doc, facture) => {
                 }
             );
 
-        doc.fillColor("black");
-
         doc.moveDown(0.5);
     }
-
-
-    // TOTAL FINAL
 
     doc
         .fontSize(15)
         .font("Helvetica-Bold")
         .text(
-            `TOTAL À PAYER : ${totalFinal.toFixed(2)} DT`,
+            `TOTAL DE LA COMMANDE : ${totalFinal.toFixed(2)} DT`,
             250,
             doc.y,
             {
@@ -462,16 +404,15 @@ const dessinerFacture = (doc, facture) => {
 
     doc.moveDown(1.5);
 
-
     // ========================================
-    // STATUT
+    // STATUT DE LA COMMANDE
     // ========================================
 
     doc
         .fontSize(11)
         .font("Helvetica-Bold")
         .text(
-            `Statut commande : ${commande.statut}`,
+            `Statut de la commande : ${commande.statut || ""}`,
             50,
             doc.y,
             {
@@ -480,18 +421,48 @@ const dessinerFacture = (doc, facture) => {
             }
         );
 
-    doc.moveDown(2);
-
+    doc.moveDown(1.5);
 
     // ========================================
-    // INFORMATIONS RÉCUPÉRATION
+    // MODALITÉS DE RETRAIT ET DE PAIEMENT
     // ========================================
 
     doc
         .fontSize(10)
         .font("Helvetica")
         .text(
-            "Le client récupère sa commande directement chez LANDOLSI TIRES.",
+            "La commande sera récupérée directement au point de vente LANDOLSI TIRES.",
+            50,
+            doc.y,
+            {
+                width: 495,
+                align: "center"
+            }
+        );
+
+    doc.moveDown(0.5);
+
+    doc.text(
+        "Le paiement sera effectué au point de vente lors du retrait de la commande.",
+        50,
+        doc.y,
+        {
+            width: 495,
+            align: "center"
+        }
+    );
+
+    doc.moveDown(1);
+
+    // ========================================
+    // MENTION PROFORMA
+    // ========================================
+
+    doc
+        .fontSize(9)
+        .font("Helvetica-Bold")
+        .text(
+            "Document provisoire – ne constitue pas une facture définitive.",
             50,
             doc.y,
             {
@@ -501,11 +472,6 @@ const dessinerFacture = (doc, facture) => {
         );
 
     doc.moveDown(0.7);
-
-
-    // ========================================
-    // MESSAGE FINAL
-    // ========================================
 
     doc
         .fontSize(10)
@@ -519,19 +485,15 @@ const dessinerFacture = (doc, facture) => {
                 align: "center"
             }
         );
-
 };
 
-
 // ========================================
-// PDF EN MÉMOIRE
-// Pièce jointe d'e-mail
+// GÉNÉRER LE PDF EN MÉMOIRE
+// Utilisé comme pièce jointe d'e-mail
 // ========================================
 
 const genererFacturePdfBuffer = (facture) =>
-
     new Promise((resolve, reject) => {
-
         const doc = new PDFDocument({
             size: "A4",
             margin: 50
@@ -550,28 +512,19 @@ const genererFacturePdfBuffer = (facture) =>
         doc.on("error", reject);
 
         try {
-
             dessinerFacture(doc, facture);
-
             doc.end();
-
         } catch (error) {
-
             reject(error);
-
         }
-
     });
 
-
 // ========================================
-// TÉLÉCHARGER LE PDF D'UNE FACTURE
+// TÉLÉCHARGER LE PDF DU BON DE COMMANDE / PROFORMA
 // ========================================
 
 const generateFacturePDF = async (req, res) => {
-
     try {
-
         const { commandeId } = req.params;
 
         const facture = await chargerFacture(commandeId);
@@ -580,12 +533,10 @@ const generateFacturePDF = async (req, res) => {
             !facture ||
             !(await peutAccederFacture(req, facture))
         ) {
-
             return res.status(404).json({
                 success: false,
-                message: "Facture introuvable."
+                message: "Document introuvable."
             });
-
         }
 
         const pdf = await genererFacturePdfBuffer(facture);
@@ -597,30 +548,26 @@ const generateFacturePDF = async (req, res) => {
 
         res.setHeader(
             "Content-Disposition",
-            `attachment; filename="${facture.numeroFacture}.pdf"`
+            `attachment; filename="Proforma-${facture.numeroFacture}.pdf"`
         );
 
         return res.send(pdf);
-
     } catch (error) {
-
         console.error(
-            "❌ Erreur génération PDF facture :",
+            "Erreur génération PDF proforma :",
             error
         );
 
         return res.status(500).json({
             success: false,
-            message: "Impossible de générer la facture PDF."
+            message: "Impossible de générer le document PDF."
         });
-
     }
-
 };
-
 
 // ========================================
 // EXPORTER LES FONCTIONS
+// Les anciens noms sont conservés pour compatibilité
 // ========================================
 
 module.exports = {
