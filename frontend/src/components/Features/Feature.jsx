@@ -1,5 +1,5 @@
 import "./Feature.css";
-import { FaTruck, FaShieldAlt, FaCar, FaTools } from "react-icons/fa";
+import { FaShieldAlt, FaCar, FaTools, FaStore } from "react-icons/fa";
 
 function Features() {
   const features = [
@@ -16,10 +16,10 @@ function Features() {
         "Des pneus provenant de marques reconnues et fiables."
     },
     {
-      icon: <FaTruck />,
-      title: "Livraison rapide",
+      icon: <FaStore />,
+      title: "Retrait en magasin",
       description:
-        "Recevez vos commandes rapidement et en toute sécurité."
+        "Récupérez facilement votre commande directement chez LANDOLSI Motors."
     },
     {
       icon: <FaTools />,
@@ -31,29 +31,21 @@ function Features() {
 
   return (
     <section className="features">
-
       <h2>Pourquoi choisir Landolsi Motors ?</h2>
 
       <div className="features-container">
-
         {features.map((feature, index) => (
           <div className="feature-card" key={index}>
-
             <div className="feature-icon">
               {feature.icon}
             </div>
 
             <h3>{feature.title}</h3>
 
-            <p>
-              {feature.description}
-            </p>
-
+            <p>{feature.description}</p>
           </div>
         ))}
-
       </div>
-
     </section>
   );
 }

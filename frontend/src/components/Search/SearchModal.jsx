@@ -7,7 +7,6 @@ import { useNavigate } from "react-router-dom";
 import {
     FaTimes,
     FaRulerCombined,
-    FaCar,
     FaTag,
     FaCloudSun,
     FaCamera
@@ -16,7 +15,7 @@ import {
 import SearchParDimension from "./SearchParDimension";
 import SearchParMarque from "./SearchParMarque";
 import SearchParSaison from "./SearchParSaison";
-import SearchParImmatriculation from "./SearchParImmatriculation";
+
 
 
 function SearchModal({ onClose }) {
@@ -198,44 +197,6 @@ function SearchModal({ onClose }) {
 
                             </button>
 
-
-                            {/* =========================
-                                PAR IMMATRICULATION
-                            ========================= */}
-
-                            <button
-                                type="button"
-                                className="search-option"
-                                onClick={() =>
-                                    setSearchType("immatriculation")
-                                }
-                            >
-
-                                <div className="search-option-icon">
-
-                                    <FaCar />
-
-                                </div>
-
-
-                                <div className="search-option-content">
-
-                                    <h3>
-                                        Par immatriculation
-                                    </h3>
-
-                                    <p>
-                                        Trouvez les pneus adaptés à votre véhicule
-                                    </p>
-
-                                </div>
-
-
-                                <span className="search-option-arrow">
-                                    ›
-                                </span>
-
-                            </button>
 
 
                             {/* =========================
